@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = path.join(root, 'scripts', 'zemodel.mjs');
+
+let server;
+let base;
+
+function makeHome() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zemodel-skill-test-'));
+  fs.mkdirSync(path.join(dir, 'home'), { recursive: true });
+  return path.join(dir, 'home');
+}
+
+function run(args, home, extraEnv = {}) {
+  const env = {
+    ...process.env,
+    HOME: home,
+    ZEMODEL_CONFIG: path.join(home, '.zemodel', 'config.json'),
+    ZEMODEL_BASE_URL: base,
+    ...extraEnv
+  };
+  delete env.ZEMODEL_API_KEY;
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [script, ...args], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (c) => (stdout += c));
+    child.stderr.on('data', (c) => (stderr += c));
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+function json(result) {
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+test.before(async () => {
+  server = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    if (req.url === '/v1/models') {
+      if (auth !== 'Bearer zm_good') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'invalid key' } }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ data: [{ id: 'auto' }, { id: 'model-a' }] }));
+    }
+    if (req.url === '/v1/route') {
+      if (auth !== 'Bearer zm_good') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'invalid key' } }));
+      }
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const input = JSON.parse(body || '{}');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          ok: true,
+          data: {
+            task: { type: 'extract', label: '结构化抽取', auto: true },
+            prompt_breakdown: [
+              { key: 'system', label: '系统提示词', tokens: 260, share_pct: 91.5, cost_cny: 0.00234 },
+              { key: 'prompt', label: '你的提示词', tokens: 24, share_pct: 8.5, cost_cny: 0.000216 },
+              { key: 'output', label: '模型输出', tokens: 350, share_pct: null, cost_cny: 0.00945 }
+            ],
+            recommendation: { model: 'DeepSeek V4 Pro', vendor: '深度求索', per_call: 0.012006 },
+            reason: '识别为「结构化抽取」任务，综合价值最高。',
+            alternatives: [{ model: 'Qwen3.8 Max', per_call: 0.016008, reason: '备选。' }],
+            cost: { per_call: 0.012006, per_month: 24.01, monthly_calls: 2000 },
+            usage: { points_cost: 0.2, points_balance: 998.6 },
+            echo_prompt: input.prompt
+          }
+        }));
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end('not found');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test('status 在未配置 Key 时返回 need_key 和两套步骤', async () => {
+  const out = json(await run(['status'], makeHome()));
+  assert.equal(out.state, 'need_key');
+  assert.match(out.register_url, /auth=register/);
+  assert.match(out.keys_url, /me#keys/);
+  assert.ok(out.steps.length >= 3);
+  assert.ok(out.existing_steps.length >= 2);
+});
+
+test('config 写入后 status 返回 ready，且不回显完整 Key', async () => {
+  const home = makeHome();
+  const cfg = await run(['config', '--key', 'zm_good'], home);
+  assert.equal(cfg.status, 0);
+  assert.ok(!cfg.stdout.includes('zm_good'));
+  assert.ok(fs.existsSync(path.join(home, '.zemodel', 'config.json')));
+  const out = json(await run(['status'], home));
+  assert.equal(out.state, 'ready');
+  assert.equal(out.models_count, 1);
+});
+
+test('无效 Key 返回 invalid_key', async () => {
+  const home = makeHome();
+  await run(['config', '--key', 'zm_bad'], home);
+  const out = json(await run(['status'], home));
+  assert.equal(out.state, 'invalid_key');
+});
+
+test('route 返回拆解、推荐原因和积分余额', async () => {
+  const home = makeHome();
+  await run(['config', '--key', 'zm_good'], home);
+  const out = json(await run(['route', '--prompt', '把合同付款条款抽成 JSON', '--json'], home));
+  assert.equal(out.state, 'ready');
+  assert.equal(out.data.recommendation.model, 'DeepSeek V4 Pro');
+  assert.equal(out.data.prompt_breakdown.length, 3);
+  assert.match(out.data.reason, /结构化抽取/);
+  assert.equal(out.data.usage.points_balance, 998.6);
+  assert.equal(out.data.echo_prompt, '把合同付款条款抽成 JSON');
+});
+
+test('route 在没有 Key 时不会发起请求', async () => {
+  const out = json(await run(['route', '--prompt', '测试'], makeHome()));
+  assert.equal(out.state, 'need_key');
+});
