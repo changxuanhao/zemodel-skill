@@ -65,7 +65,7 @@ sequenceDiagram
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+curl -fsSL https://github.com/changxuanhao/zemodel-skill/raw/main/install.sh | bash
 ```
 
 默认安装到：
@@ -78,13 +78,13 @@ curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/ins
 
 ```bash
 ZEMODEL_SKILL_DIR="$HOME/.agents/skills/zemodel" \
-  curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+  curl -fsSL https://github.com/changxuanhao/zemodel-skill/raw/main/install.sh | bash
 ```
 
 ### Windows PowerShell
 
 ```powershell
-irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps1 | iex
+irm https://github.com/changxuanhao/zemodel-skill/raw/main/install.ps1 | iex
 ```
 
 ### 手动安装

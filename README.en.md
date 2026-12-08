@@ -16,13 +16,13 @@ ZeModel only makes recommendations. It does **not** proxy model calls or forward
 macOS / Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+curl -fsSL https://github.com/changxuanhao/zemodel-skill/raw/main/install.sh | bash
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps1 | iex
+irm https://github.com/changxuanhao/zemodel-skill/raw/main/install.ps1 | iex
 ```
 
 Manual:

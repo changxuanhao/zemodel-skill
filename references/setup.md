@@ -7,13 +7,13 @@
 macOS / Linux：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+curl -fsSL https://github.com/changxuanhao/zemodel-skill/raw/main/install.sh | bash
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps1 | iex
+irm https://github.com/changxuanhao/zemodel-skill/raw/main/install.ps1 | iex
 ```
 
 安装脚本会把 Skill 放到第一个存在的目录：
@@ -28,7 +28,7 @@ irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps
 
 ```bash
 ZEMODEL_SKILL_DIR="$HOME/.agents/skills/zemodel" \
-  curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+  curl -fsSL https://github.com/changxuanhao/zemodel-skill/raw/main/install.sh | bash
 ```
 
 ### 方式二：下载压缩包
