@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- 默认平台地址改为 `https://www.zemodel.cn`
+- 安装脚本与文档统一走 GitHub，不再依赖站点下载
+- 明确支持豆包、反重力、Claude Code、Cursor、Codex 及任意 Skills Agent
+
 ## 1.0.0 — 2026-12-08
 
 首个开源版本。
