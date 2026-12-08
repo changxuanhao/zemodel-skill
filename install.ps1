@@ -5,7 +5,7 @@ if (-not $Repo) { $Repo = "changxuanhao/zemodel-skill" }
 $Branch = $env:ZEMODEL_BRANCH
 if (-not $Branch) { $Branch = "main" }
 $Base = $env:ZEMODEL_BASE_URL
-if (-not $Base) { $Base = "https://chazaiwork.cn" }
+if (-not $Base) { $Base = "https://www.zemodel.cn" }
 $Base = $Base.TrimEnd("/")
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {

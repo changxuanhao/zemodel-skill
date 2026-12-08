@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const DEFAULT_BASE = 'https://chazaiwork.cn';
+const DEFAULT_BASE = 'https://www.zemodel.cn';
 const CONFIG_PATH = process.env.ZEMODEL_CONFIG || path.join(os.homedir(), '.zemodel', 'config.json');
 
 function readConfig() {

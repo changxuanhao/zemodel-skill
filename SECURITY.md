@@ -11,7 +11,7 @@
 - Key 只保存在 `~/.zemodel/config.json` 或 `ZEMODEL_API_KEY` 环境变量
 - 配置文件权限为 `0600`
 - CLI 不会回显完整 Key
-- 如怀疑 Key 泄漏，请到 [择模密钥页](https://chazaiwork.cn/me#keys) 吊销并重建
+- 如怀疑 Key 泄漏，请到 [择模密钥页](https://www.zemodel.cn/me#keys) 吊销并重建
 
 ## 数据边界
 

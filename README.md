@@ -8,7 +8,7 @@
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org/)
 
-一个可安装到 Claude Code、Cursor、Codex 等 Agent 里的 Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://chazaiwork.cn)的选型接口，返回：
+一个可安装到豆包、反重力、Claude Code、Cursor、Codex 等任意 Agent 里的 Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://www.zemodel.cn)的选型接口，返回：
 
 - 提示词四段拆解：系统提示 / 业务上下文 / 你的提示词 / 模型输出
 - 推荐模型、单次成本、月度成本
@@ -99,8 +99,8 @@ git clone https://github.com/changxuanhao/zemodel-skill.git ~/.claude/skills/zem
 
 ## 配置 API Key
 
-1. 注册 / 登录：[chazaiwork.cn/?auth=register](https://chazaiwork.cn/?auth=register)
-2. 打开密钥页：[chazaiwork.cn/me#keys](https://chazaiwork.cn/me#keys)
+1. 注册 / 登录：[www.zemodel.cn/?auth=register](https://www.zemodel.cn/?auth=register)
+2. 打开密钥页：[www.zemodel.cn/me#keys](https://www.zemodel.cn/me#keys)
 3. 新建密钥，复制 `zm_` 开头的字符串
 4. 写入本地配置：
 
@@ -132,7 +132,7 @@ node scripts/zemodel.mjs status
 {
   "ok": true,
   "state": "ready",
-  "base_url": "https://chazaiwork.cn",
+  "base_url": "https://www.zemodel.cn",
   "models_count": 25,
   "message": "择模 API Key 已配置且有效。"
 }
@@ -237,7 +237,7 @@ node scripts/zemodel.mjs route --prompt "把这份 30 页合同的付款条款�
 node scripts/zemodel.mjs status
 node scripts/zemodel.mjs tasks --tasks-file tasks.json [--json] [--monthly-calls 10000] [--mode std|quality|save] [--out-level short|std|long]
 node scripts/zemodel.mjs route --prompt "..." [--json] [--monthly-calls 10000] [--mode std|quality|save] [--task auto|code|reasoning|writing|translate|extract|chat|agent|vision|long|math]
-node scripts/zemodel.mjs config --key zm_xxx [--base-url https://chazaiwork.cn]
+node scripts/zemodel.mjs config --key zm_xxx [--base-url https://www.zemodel.cn]
 ```
 
 环境变量：
@@ -245,7 +245,7 @@ node scripts/zemodel.mjs config --key zm_xxx [--base-url https://chazaiwork.cn]
 | 变量 | 说明 |
 | --- | --- |
 | `ZEMODEL_API_KEY` | 优先级高于配置文件 |
-| `ZEMODEL_BASE_URL` | 平台地址，默认 `https://chazaiwork.cn` |
+| `ZEMODEL_BASE_URL` | 平台地址，默认 `https://www.zemodel.cn` |
 | `ZEMODEL_CONFIG` | 自定义配置文件路径 |
 
 ---
@@ -254,9 +254,11 @@ node scripts/zemodel.mjs config --key zm_xxx [--base-url https://chazaiwork.cn]
 
 | 环境 | Skill 目录 |
 | --- | --- |
+| 豆包 / 反重力 | 在 Agent 的技能/插件设置中导入，或指向解压目录 |
 | Claude Code / Claude Desktop | `~/.claude/skills/zemodel/` |
 | 通用 Agent Skills | `~/.agents/skills/zemodel/` |
 | 项目内生效 | `<project>/.claude/skills/zemodel/` |
+| 任意 Agent | 设置 `ZEMODEL_SKILL_DIR` 指向它读取的 Skill 目录 |
 
 Skill 通过 `SKILL.md` 的 `description` 自动触发。也可以直接对 Agent 说：“先用择模查一下这个提示词该用哪个模型。”
 

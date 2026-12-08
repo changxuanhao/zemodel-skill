@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO="${ZEMODEL_REPO:-changxuanhao/zemodel-skill}"
 BRANCH="${ZEMODEL_BRANCH:-main}"
-BASE="${ZEMODEL_BASE_URL:-https://chazaiwork.cn}"
+BASE="${ZEMODEL_BASE_URL:-https://www.zemodel.cn}"
 BASE="${BASE%/}"
 
 if ! command -v node >/dev/null 2>&1; then
