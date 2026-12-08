@@ -1,7 +1,7 @@
 {
   "name": "zemodel-skill",
-  "version": "1.0.0",
-  "description": "让 AI Agent 在写提示词前先选型：拆解 token、推荐最省钱的模型并说明原因。",
+  "version": "1.1.0",
+  "description": "让 AI Agent 在动手前先拆任务、逐项选型报价：返回每项 token、推荐模型与价格，然后停止执行。",
   "type": "module",
   "license": "MIT",
   "engines": {

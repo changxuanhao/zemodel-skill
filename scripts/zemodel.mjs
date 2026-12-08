@@ -5,6 +5,7 @@
  *
  *   node scripts/zemodel.mjs status [--json]
  *   node scripts/zemodel.mjs route --prompt "..." [--json]
+ *   node scripts/zemodel.mjs tasks --tasks-file tasks.json [--json]
  *   node scripts/zemodel.mjs config --key zm_xxx [--base-url https://...]
  */
 import fs from 'node:fs';
@@ -274,6 +275,120 @@ async function route(opts) {
   }
 }
 
+function readTasksInput(opts) {
+  let raw = '';
+  if (opts['tasks-file'] && opts['tasks-file'] !== true) {
+    raw = fs.readFileSync(String(opts['tasks-file']), 'utf8');
+  } else if (opts.tasks && opts.tasks !== true) {
+    raw = String(opts.tasks);
+  } else if (!process.stdin.isTTY) {
+    raw = fs.readFileSync(0, 'utf8');
+  }
+  if (!raw.trim()) return null;
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) return { prompt: '', tasks: parsed };
+  return {
+    prompt: String(parsed.prompt || ''),
+    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : []
+  };
+}
+
+function money(n) {
+  const v = Number(n) || 0;
+  return '¥' + v.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function cell(s) {
+  return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+}
+
+async function tasksCmd(opts) {
+  const config = readConfig();
+  const base = resolveBase(config);
+  const l = links(base);
+  const { key, source } = resolveKey(config);
+
+  if (!key) {
+    out({ ok: false, state: 'need_key', ...l, message: '未配置择模 API Key，先注册或创建 Key。' });
+    return;
+  }
+
+  let input;
+  try {
+    input = readTasksInput(opts);
+  } catch (e) {
+    out({ ok: false, state: 'bad_request', message: '任务 JSON 解析失败：' + e.message });
+    return;
+  }
+  if (!input || !input.tasks.length) {
+    out({ ok: false, state: 'bad_request', message: '缺少任务列表。用 --tasks-file 传入 JSON，或从 stdin 读取。' });
+    return;
+  }
+
+  const body = {
+    prompt: input.prompt,
+    tasks: input.tasks,
+    monthly_calls: Math.max(1, Number(opts['monthly-calls'] || opts.monthly_calls || 10000)),
+    mode: ['std', 'quality', 'save'].includes(opts.mode) ? opts.mode : 'std',
+    out_level: opts['out-level'] || 'std'
+  };
+
+  try {
+    const r = await request(base, '/v1/route/tasks', { method: 'POST', key, body });
+    if (r.status === 401) {
+      out({ ok: false, state: 'invalid_key', ...l, message: 'API Key 无效或已吊销。' });
+      return;
+    }
+    if (r.status === 402) {
+      out({
+        ok: false,
+        state: 'insufficient_points',
+        ...l,
+        required_points: r.json?.error?.required_points ?? null,
+        balance: r.json?.error?.balance ?? null,
+        message: r.json?.error?.message || '积分不足，请先充值。'
+      });
+      return;
+    }
+    if (r.status !== 200 || !r.json?.ok) {
+      out({
+        ok: false,
+        state: 'api_error',
+        ...l,
+        http_status: r.status,
+        message: r.json?.error?.message || r.json?.error || ('接口返回 HTTP ' + r.status)
+      });
+      return;
+    }
+
+    if (opts.json) {
+      out({ ok: true, state: 'ready', key_source: source, ...r.json });
+      return;
+    }
+
+    const d = r.json.data;
+    const lines = [
+      `任务拆解：共 ${d.overview.task_count} 项 · 单轮 ${money(d.overview.cost.per_call)} · 月 ${d.overview.monthly_calls} 次 ${money(d.overview.cost.per_month)}`,
+      '',
+      '| # | 任务 | 类型 | 输入 | 输出 | 推荐模型 | 单次 |',
+      '| --- | --- | --- | ---: | ---: | --- | ---: |'
+    ];
+    for (const x of d.tasks) {
+      lines.push(`| ${cell(x.id)} | ${cell(x.title)} | ${cell(x.task.label)} | ${x.tokens.input} | ${x.tokens.output} | ${cell(x.recommendation.model)} | ${money(x.cost.per_call)} |`);
+    }
+    lines.push('', `合计：输入 ${d.overview.tokens.input} / 输出 ${d.overview.tokens.output} tokens · 单轮 ${money(d.overview.cost.per_call)} · 月 ${money(d.overview.cost.per_month)}`);
+    lines.push(`本次扣 ${d.usage?.points_cost ?? 0} 积分，余额 ${d.usage?.points_balance ?? '—'}`);
+    process.stdout.write(lines.join('\n') + '\n');
+  } catch (e) {
+    out({
+      ok: false,
+      state: 'network_error',
+      ...l,
+      message: '无法连接择模平台：' + (e.name === 'AbortError' ? '请求超时' : e.message)
+    });
+  }
+}
+
 function configCmd(opts) {
   const patch = {};
   if (opts['base-url']) patch.base_url = normalizeBase(opts['base-url']);
@@ -317,6 +432,9 @@ function help() {
   node scripts/zemodel.mjs route --prompt "提示词" [--json]
       调用选型接口，返回提示词拆解、推荐模型、推荐原因与积分余额
 
+  node scripts/zemodel.mjs tasks --tasks-file tasks.json [--json]
+      提交已拆解的任务清单，返回每项任务的 token、推荐模型与价格
+
   node scripts/zemodel.mjs config --key zm_xxx [--base-url https://...]
       把 Key 写入 ~/.zemodel/config.json（0600）
 
@@ -327,5 +445,6 @@ function help() {
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (cmd === 'status') await status();
 else if (cmd === 'route') await route(opts);
+else if (cmd === 'tasks') await tasksCmd(opts);
 else if (cmd === 'config') configCmd(opts);
 else help();

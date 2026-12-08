@@ -7,13 +7,13 @@
 macOS / Linux：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+curl -fsSL https://chazaiwork.cn/skill/install.sh | bash
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps1 | iex
+irm https://chazaiwork.cn/skill/install.ps1 | iex
 ```
 
 安装脚本会把 Skill 放到第一个存在的目录：
@@ -26,13 +26,13 @@ irm https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.ps
 
 ```bash
 ZEMODEL_SKILL_DIR="$HOME/.agents/skills/zemodel" \
-  curl -fsSL https://raw.githubusercontent.com/changxuanhao/zemodel-skill/main/install.sh | bash
+  curl -fsSL https://chazaiwork.cn/skill/install.sh | bash
 ```
 
 ### 方式二：下载压缩包
 
-1. 下载 `https://github.com/changxuanhao/zemodel-skill/archive/refs/heads/main.zip`
-2. 解压后把 `SKILL.md`、`scripts/`、`references/` 放到 `~/.claude/skills/zemodel/`
+1. 下载 `https://chazaiwork.cn/skill/zemodel-skill.zip`
+2. 解压到 `~/.claude/skills/zemodel/`
 3. 确认目录里有 `SKILL.md`、`scripts/zemodel.mjs`
 
 ## 配置 Key
@@ -60,6 +60,16 @@ node ~/.claude/skills/zemodel/scripts/zemodel.mjs status
 
 看到 `"state": "ready"` 就配置成功。
 
+## 任务拆解
+
+把需求拆进 `~/.zemodel/tasks.json`，一次提交：
+
+```bash
+node ~/.claude/skills/zemodel/scripts/zemodel.mjs tasks --tasks-file ~/.zemodel/tasks.json
+```
+
+接口为 `POST /v1/route/tasks`，返回每项任务的 token、推荐模型、单次价格和汇总成本。Skill 只输出这份报告，不会继续执行任务。
+
 ## 常见问题
 
 **提示 need_key**
@@ -72,8 +82,7 @@ Key 被吊销或复制不完整。回密钥页新建一把，再执行一次 `co
 积分不足。打开 `https://chazaiwork.cn/me#orders` 充值，最低 99 元 / 1000 积分。
 
 **公司网络访问不了**
-Skill 会返回 `network_error`，此时先继续完成用户任务，不要把任务卡在选型上。
+Skill 会返回 `network_error`。此时只说明平台不可达并停止，不要改为直接执行用户任务。
 
-## 从择模平台安装
-
-如果不想用 GitHub，也可以直接从择模平台安装：`https://chazaiwork.cn/skill/install.sh`（Windows 用 `install.ps1`）。两条安装路径的 Skill 内容一致。
+**任务 JSON 解析失败**
+检查 `~/.zemodel/tasks.json` 是否为合法 JSON，`tasks` 是否为数组，每项是否都有 `title` 和 `prompt`。

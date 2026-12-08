@@ -5,7 +5,9 @@
 [![test](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml/badge.svg)](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml)
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
 
-An installable Skill for Claude Code, Cursor, Codex and other agents. Before a substantive task, it calls [ZeModel](https://chazaiwork.cn) to break down the prompt, recommend the most cost-effective model, and explain why.
+An installable Skill for Claude Code, Cursor, Codex and other agents. When a substantive task appears, it first breaks the request into 1–8 executable tasks, submits the list to [ZeModel](https://chazaiwork.cn), and returns per-task tokens, recommended model, price, and total cost.
+
+**It only returns the estimate and stops.** The original task is not executed in the same turn.
 
 ZeModel only makes recommendations. It does **not** proxy model calls or forward your prompt to model vendors.
 
@@ -45,17 +47,15 @@ Or use `ZEMODEL_API_KEY`.
 
 ```bash
 node scripts/zemodel.mjs status
-node scripts/zemodel.mjs route --prompt "Turn the payment terms of this contract into JSON" --json
+node scripts/zemodel.mjs tasks --tasks-file ~/.zemodel/tasks.json
 ```
 
-`status` validates the key without consuming credits. `route` costs 0.2 credits per successful call.
+`tasks` accepts a JSON object with a `tasks` array (`id`, `title`, `prompt`, optional `task` / `ctx_tokens`), submits all tasks in one request, and returns the itemized quote. `status` validates the key without consuming credits; a successful `tasks` call costs 0.2 credits.
 
 ## Output
 
-- `prompt_breakdown`: system prompt / business context / your prompt / output tokens
-- `recommendation`: recommended model, per-call cost, quality score
-- `reason`: why this model
-- `alternatives`: 2–3 fallback models with reasons
+- `overview`: task count, total input/output tokens, per-call and monthly cost
+- `tasks[]`: per-task tokens, recommended model, per-call cost, reason, alternatives
 - `usage`: credits charged and remaining balance
 
 ## States

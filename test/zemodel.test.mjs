@@ -84,6 +84,42 @@ test.before(async () => {
       });
       return;
     }
+    if (req.url === '/v1/route/tasks') {
+      if (auth !== 'Bearer zm_good') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'invalid key' } }));
+      }
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const input = JSON.parse(body || '{}');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          ok: true,
+          data: {
+            request_id: 'zm_tasks_1',
+            overview: {
+              task_count: input.tasks.length,
+              monthly_calls: input.monthly_calls,
+              tokens: { input: 900, output: 700, total: 1600 },
+              cost: { currency: 'CNY', per_call: 0.02, per_month: 2, saving_vs_priciest_pct: 90 }
+            },
+            tasks: input.tasks.map((t, i) => ({
+              id: t.id,
+              title: t.title,
+              task: { type: 'code', label: '代码与技术' },
+              tokens: { input: 300 + i * 100, output: 350, total: 650 + i * 100 },
+              recommendation: { model: 'DeepSeek V4 Pro', vendor: '深度求索', per_call: 0.01 },
+              cost: { currency: 'CNY', per_call: 0.01, per_month: 1, monthly_calls: input.monthly_calls },
+              reason: '测试推荐原因',
+              alternatives: []
+            })),
+            usage: { points_cost: 0.2, points_balance: 998.6 }
+          }
+        }));
+      });
+      return;
+    }
     res.writeHead(404);
     res.end('not found');
   });
@@ -132,6 +168,25 @@ test('route 返回拆解、推荐原因和积分余额', async () => {
   assert.match(out.data.reason, /结构化抽取/);
   assert.equal(out.data.usage.points_balance, 998.6);
   assert.equal(out.data.echo_prompt, '把合同付款条款抽成 JSON');
+});
+
+test('tasks 一次提交多项任务并返回逐项报价', async () => {
+  const home = makeHome();
+  await run(['config', '--key', 'zm_good'], home);
+  const file = path.join(home, 'tasks.json');
+  fs.writeFileSync(file, JSON.stringify({
+    prompt: '做一个合同抽取工具',
+    tasks: [
+      { id: 'T1', title: '解析合同', prompt: '提取付款条款' },
+      { id: 'T2', title: '写校验脚本', prompt: '生成 Node.js 校验脚本' }
+    ]
+  }));
+  const result = await run(['tasks', '--tasks-file', file], home);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /任务拆解：共 2 项/);
+  assert.match(result.stdout, /T1/);
+  assert.match(result.stdout, /T2/);
+  assert.match(result.stdout, /本次扣 0\.2 积分/);
 });
 
 test('route 在没有 Key 时不会发起请求', async () => {

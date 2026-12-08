@@ -25,10 +25,12 @@
 
 这个 Skill 把“选型”提前到生成之前：
 
-1. 先识别任务类型与 token 结构
-2. 再按能力门槛和成本计算综合价值
-3. 给出最划算的模型和一句能看懂的原因
-4. 然后 Agent 才继续完成用户的任务
+1. 先把用户需求拆成 1–8 个可执行任务
+2. 一次提交给择模，逐项识别任务类型与 token 结构
+3. 算出每项任务的推荐模型、单价与合计成本
+4. **只返回任务拆解清单和报价，然后停止**，不继续执行原任务
+
+要真正执行，需要用户在下一条消息明确说“继续执行”。
 
 ---
 
@@ -45,13 +47,14 @@ sequenceDiagram
   A->>S: node scripts/zemodel.mjs status
   alt 没有 Key
     S-->>A: 注册链接 / 配 Key 步骤
-    A-->>U: 先完成注册或配置
+    A-->>U: 先完成注册或配置，停止
   else Key 可用
-    A->>S: route --prompt "..."
-    S->>Z: POST /v1/route
-    Z-->>S: 四段拆解 + 推荐 + 原因
-    S-->>A: 结构化结果
-    A-->>U: 先给选型结论，再完成任务
+    A->>A: 拆成 T1 / T2 / T3 可执行任务
+    A->>S: tasks --tasks-file tasks.json
+    S->>Z: POST /v1/route/tasks
+    Z-->>S: 逐项 token + 推荐模型 + 价格
+    S-->>A: 任务拆解清单
+    A-->>U: 只输出报价，不执行任务
   end
 ```
 
@@ -137,29 +140,49 @@ node scripts/zemodel.mjs status
 
 `status` 只调用 `GET /v1/models` 验证 Key，**不扣积分**。
 
-### 选型
+### 任务拆解与报价
+
+Agent 先把需求拆成任务，写入 `~/.zemodel/tasks.json`：
+
+```json
+{
+  "prompt": "把合同付款条款抽成结构化数据并生成校验脚本",
+  "tasks": [
+    { "id": "T1", "title": "解析付款条款", "prompt": "提取付款节点、金额、比例……", "task": "extract", "ctx_tokens": 1200 },
+    { "id": "T2", "title": "生成校验脚本", "prompt": "根据 JSON 结构生成 Node.js 校验脚本……", "task": "code" }
+  ]
+}
+```
+
+一次提交：
 
 ```bash
-node scripts/zemodel.mjs route \
-  --prompt "把这份 30 页合同的付款条款抽成 JSON 表格" \
-  --monthly-calls 2000
+node scripts/zemodel.mjs tasks \
+  --tasks-file ~/.zemodel/tasks.json \
+  --monthly-calls 100
 ```
 
 输出：
 
 ```text
-择模建议：DeepSeek V4 Pro（深度求索）
-任务识别：结构化抽取
-提示词拆解：系统提示词 260 tokens / 业务上下文 0 tokens / 你的提示词 24 tokens / 模型输出 350 tokens
-推荐原因：识别为「结构化抽取」任务，输入约 284 tokens、预计输出 350 tokens，DeepSeek V4 Pro 在该任务上的能力分 93.2，综合价值在 25 个在线模型中最高，单次成本 ¥0.012006，比最贵方案省 91.7%，符合「标准」取向。
-备选：Kimi K3.1 Pro（¥0.028883/次）、Qwen3.8 Max（¥0.016008/次）
-单次成本：¥0.012006 · 本次扣 0.2 积分，余额 998.6
+任务拆解：共 3 项 · 单轮 ¥0.10103 · 月 100 次 ¥10.1
+
+| # | 任务 | 类型 | 输入 | 输出 | 推荐模型 | 单次 |
+| --- | --- | --- | ---: | ---: | --- | ---: |
+| T1 | 解析合同付款条款 | 结构化抽取 | 1482 | 350 | Kimi K3.1 Pro | ¥0.045894 |
+| T2 | 生成字段校验脚本 | 代码与技术 | 280 | 1100 | DeepSeek V4 Pro | ¥0.03222 |
+| T3 | 汇总校验报告 | 创意与文案 | 274 | 900 | 豆包 Seed 2.0 Pro | ¥0.022915 |
+
+合计：输入 2036 / 输出 2350 tokens · 单轮 ¥0.10103 · 月 ¥10.1
+本次扣 0.2 积分，余额 997.4
 ```
 
-需要原始 JSON 时加 `--json`：
+一次请求提交整个数组，只扣一次积分。需要原始 JSON 时加 `--json`。
+
+单条提示词仍可用 `route` 快速测算：
 
 ```bash
-node scripts/zemodel.mjs route --prompt "写一段产品介绍" --json
+node scripts/zemodel.mjs route --prompt "把这份 30 页合同的付款条款抽成 JSON 表格"
 ```
 
 ---
@@ -168,11 +191,11 @@ node scripts/zemodel.mjs route --prompt "写一段产品介绍" --json
 
 | state | 触发条件 | Skill 的行为 |
 | --- | --- | --- |
-| `ready` | Key 已配置且有效 | 调用 `/v1/route`，返回拆解、推荐与原因 |
-| `need_key` | 本地没有 Key | 同时给出注册入口和已有账号的配 Key 步骤 |
-| `invalid_key` | Key 无效或已吊销 | 返回密钥页，提示重新创建 |
-| `insufficient_points` | 积分不足（`route` 返回） | 返回充值链接，不继续调用 |
-| `network_error` | 平台不可达 | 说明原因，先继续完成任务，不阻塞 |
+| `ready` | Key 已配置且有效 | 拆任务并调用 `/v1/route/tasks`，只输出报价 |
+| `need_key` | 本地没有 Key | 同时给出注册入口和已有账号的配 Key 步骤，停止 |
+| `invalid_key` | Key 无效或已吊销 | 返回密钥页，提示重新创建，停止 |
+| `insufficient_points` | 积分不足 | 返回充值链接，停止 |
+| `network_error` | 平台不可达 | 说明原因并停止，不改为直接执行任务 |
 
 > 没有 Key 时无法在没有凭据的情况下反查“这个用户是否注册过”（避免账号枚举），所以默认同时给出两个入口；用户明确说“没注册”或“注册过”时，只展示对应那一套。
 
@@ -180,29 +203,29 @@ node scripts/zemodel.mjs route --prompt "写一段产品介绍" --json
 
 ## 返回结构
 
-`/v1/route` 的关键字段：
+`/v1/route/tasks` 的关键字段：
 
 ```json
 {
-  "task": { "type": "extract", "label": "结构化抽取", "auto": true },
-  "tokens": { "system": 260, "context": 0, "prompt": 24, "output": 350, "input_total": 284 },
-  "prompt_breakdown": [
-    { "key": "system", "label": "系统提示词", "tokens": 260, "share_pct": 91.5, "cost_cny": 0.00234 },
-    { "key": "context", "label": "业务上下文", "tokens": 0, "share_pct": 0, "cost_cny": 0 },
-    { "key": "prompt", "label": "你的提示词", "tokens": 24, "share_pct": 8.5, "cost_cny": 0.000216 },
-    { "key": "output", "label": "模型输出", "tokens": 350, "share_pct": null, "cost_cny": 0.00945 }
-  ],
-  "recommendation": {
-    "model": "DeepSeek V4 Pro",
-    "vendor": "深度求索",
-    "quality": 93.2,
-    "per_call": 0.012006
+  "overview": {
+    "task_count": 3,
+    "monthly_calls": 100,
+    "tokens": { "input": 2036, "output": 2350, "total": 4386 },
+    "cost": { "per_call": 0.10103, "per_month": 10.1, "saving_vs_priciest_pct": 89.7 }
   },
-  "reason": "识别为「结构化抽取」任务……",
-  "alternatives": [
-    { "model": "Kimi K3.1 Pro", "per_call": 0.028883, "reason": "能力分 96.3，单次 ¥0.028883，作为备选。" }
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "解析合同付款条款",
+      "task": { "type": "extract", "label": "结构化抽取" },
+      "tokens": { "input": 1482, "output": 350, "total": 1832 },
+      "recommendation": { "model": "Kimi K3.1 Pro", "vendor": "月之暗面", "per_call": 0.045894 },
+      "cost": { "per_call": 0.045894, "per_month": 4.59 },
+      "reason": "识别为「结构化抽取」任务……",
+      "alternatives": [{ "model": "DeepSeek V4 Pro", "per_call": 0.022788 }]
+    }
   ],
-  "usage": { "points_cost": 0.2, "points_balance": 998.6 }
+  "usage": { "points_cost": 0.2, "points_balance": 997.4 }
 }
 ```
 
@@ -212,6 +235,7 @@ node scripts/zemodel.mjs route --prompt "写一段产品介绍" --json
 
 ```text
 node scripts/zemodel.mjs status
+node scripts/zemodel.mjs tasks --tasks-file tasks.json [--json] [--monthly-calls 10000] [--mode std|quality|save] [--out-level short|std|long]
 node scripts/zemodel.mjs route --prompt "..." [--json] [--monthly-calls 10000] [--mode std|quality|save] [--task auto|code|reasoning|writing|translate|extract|chat|agent|vision|long|math]
 node scripts/zemodel.mjs config --key zm_xxx [--base-url https://chazaiwork.cn]
 ```
@@ -261,7 +285,7 @@ npm test
 ```text
 zemodel-skill/
 ├── SKILL.md                 # Agent 读取的技能说明
-├── scripts/zemodel.mjs      # 零依赖 CLI：status / route / config
+├── scripts/zemodel.mjs      # 零依赖 CLI：status / tasks / route / config
 ├── references/setup.md      # 安装与配置细节
 ├── install.sh               # macOS / Linux 安装脚本
 ├── install.ps1              # Windows 安装脚本
