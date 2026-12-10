@@ -1,7 +1,7 @@
 {
   "name": "zemodel-skill",
   "version": "1.3.0",
-  "description": "AI 模型选型、Token 成本估算与提示词优化 Skill：拆任务、判类型、推荐模型、对比最贵方案节省金额，并逐项给出更省 token 的提示词改法。",
+  "description": "模型调用的省钱专家：AI 模型选型、Token 成本估算与提示词优化 Skill，拆任务、判类型、推荐模型、对比最贵方案节省金额，并逐项给出更省 token 的提示词改法。",
   "type": "module",
   "license": "MIT",
   "engines": {

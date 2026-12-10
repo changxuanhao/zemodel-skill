@@ -1,6 +1,6 @@
 # 择模 Skill · ZeModel Skill
 
-> AI 模型选型、Token 成本估算与提示词优化 Skill：让 Agent 在动手写之前，先算清该用哪个模型、能省多少钱。
+> 模型调用的省钱专家：先选型、再改提示词，算清每次调用能省多少钱。
 
 [English](README.en.md) · [安装](#安装) · [使用](#使用) · [返回结构](#返回结构) · [开发](#开发)
 
@@ -8,7 +8,7 @@
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org/)
 
-一个可安装到豆包、反重力、Claude Code、Cursor、Codex 等任意 Agent 里的模型选型与 Token 成本优化 Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://www.zemodel.cn)的选型接口，返回：
+一个可安装到豆包、反重力、Claude Code、Cursor、Codex 等任意 Agent 里的“省钱专家”Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://www.zemodel.cn)的选型接口，返回：
 
 - 任务拆解与任务类型判断：代码、推理、长文、写作、翻译、结构化抽取、对话、Agent、多模态、数学
 - 每项任务的推荐模型、单次成本、月度成本，以及比最贵方案省多少钱

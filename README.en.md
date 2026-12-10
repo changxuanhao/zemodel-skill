@@ -1,6 +1,6 @@
 # ZeModel Skill
 
-> AI model selection, token-cost estimation and prompt optimization for agents: pick the right model, see the savings, and shorten the prompt before writing.
+> The cost-saving expert for model calls: pick the right model, tighten the prompt, and see the savings before your agent starts writing.
 
 [![test](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml/badge.svg)](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml)
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
