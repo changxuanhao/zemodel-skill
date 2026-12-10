@@ -1,6 +1,6 @@
 # 择模 Skill · ZeModel Skill
 
-> 让 AI Agent 在动手写之前，先算清该用哪个模型。
+> AI 模型选型、Token 成本估算与提示词优化 Skill：让 Agent 在动手写之前，先算清该用哪个模型、能省多少钱。
 
 [English](README.en.md) · [安装](#安装) · [使用](#使用) · [返回结构](#返回结构) · [开发](#开发)
 
@@ -8,12 +8,12 @@
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org/)
 
-一个可安装到豆包、反重力、Claude Code、Cursor、Codex 等任意 Agent 里的 Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://www.zemodel.cn)的选型接口，返回：
+一个可安装到豆包、反重力、Claude Code、Cursor、Codex 等任意 Agent 里的模型选型与 Token 成本优化 Skill。用户提出写代码、写文案、翻译、总结、分析等实质任务时，Skill 会先调用[择模 ZeModel](https://www.zemodel.cn)的选型接口，返回：
 
-- 提示词四段拆解：系统提示 / 业务上下文 / 你的提示词 / 模型输出
-- 推荐模型、单次成本、月度成本
-- 推荐原因与 2–3 个备选
-- 本次积分消耗与余额
+- 任务拆解与任务类型判断：代码、推理、长文、写作、翻译、结构化抽取、对话、Agent、多模态、数学
+- 每项任务的推荐模型、单次成本、月度成本，以及比最贵方案省多少钱
+- 每项任务的提示词优化建议：更精准、更短，并预估省下的 token 和费用
+- 推荐原因、2–3 个备选、本次积分消耗与余额
 
 择模**只做选型，不代理模型调用**。它不会替你生成正文，也不会把正文转发给任何模型厂商。
 
@@ -25,10 +25,11 @@
 
 这个 Skill 把“选型”提前到生成之前：
 
-1. 先把用户需求拆成 1–8 个可执行任务
-2. 一次提交给择模，逐项识别任务类型与 token 结构
-3. 算出每项任务的推荐模型、单价与合计成本
-4. **只返回任务拆解清单和报价，然后停止**，不继续执行原任务
+1. 先把用户需求拆成 1–8 个可执行任务，并按最终产出物判断任务类型
+2. 为每项任务写一条更精简、更精准的优化提示词
+3. 一次提交给择模，逐项识别任务类型、token 结构与推荐模型
+4. 算出单次/月度成本、比最贵方案省多少钱、提示词优化后还能再省多少
+5. **只返回选型与优化报告，然后停止**，不继续执行原任务
 
 要真正执行，需要用户在下一条消息明确说“继续执行”。
 
@@ -148,8 +149,8 @@ Agent 先把需求拆成任务，写入 `~/.zemodel/tasks.json`：
 {
   "prompt": "把合同付款条款抽成结构化数据并生成校验脚本",
   "tasks": [
-    { "id": "T1", "title": "解析付款条款", "prompt": "提取付款节点、金额、比例……", "task": "extract", "ctx_tokens": 1200 },
-    { "id": "T2", "title": "生成校验脚本", "prompt": "根据 JSON 结构生成 Node.js 校验脚本……", "task": "code" }
+    { "id": "T1", "title": "解析付款条款", "task": "extract", "prompt": "从合同文本提取付款节点、金额、比例、触发条件，输出 JSON 数组……", "optimized_prompt": "从合同文本提取付款节点、金额、比例、触发条件，输出 JSON 数组；缺失填 null。", "ctx_tokens": 1200 },
+    { "id": "T2", "title": "生成校验脚本", "task": "code", "prompt": "根据 JSON 结构生成 Node.js 校验脚本，检查必填字段和类型……", "optimized_prompt": "用 Node.js 校验 T1 的 JSON：检查必填字段和类型，返回错误数组。" }
   ]
 }
 ```
@@ -165,15 +166,27 @@ node scripts/zemodel.mjs tasks \
 输出：
 
 ```text
-任务拆解：共 3 项 · 单轮 ¥0.10103 · 月 100 次 ¥10.1
+择模选型：共 3 项 · 单轮 ¥0.10103 · 月 100 次 ¥10.1
+省钱结论：比最贵方案省 ¥0.2708（72.8%）
+提示词优化：输入 2,036 → 1,420 tokens（省 30.3%），单轮再省 ¥0.0186，月省 ¥1.86
 
-| # | 任务 | 类型 | 输入 | 输出 | 推荐模型 | 单次 |
-| --- | --- | --- | ---: | ---: | --- | ---: |
-| T1 | 解析合同付款条款 | 结构化抽取 | 1482 | 350 | Kimi K3.1 Pro | ¥0.045894 |
-| T2 | 生成字段校验脚本 | 代码与技术 | 280 | 1100 | DeepSeek V4 Pro | ¥0.03222 |
-| T3 | 汇总校验报告 | 创意与文案 | 274 | 900 | 豆包 Seed 2.0 Pro | ¥0.022915 |
+| # | 任务 | 类型 | 输入→优化 | 推荐模型 | 单次 | 比最贵省 |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| T1 | 解析合同付款条款 | 结构化抽取 | 1482→980 | Kimi K3.1 Pro | ¥0.045894 | ¥0.0912（66.5%） |
+| T2 | 生成字段校验脚本 | 代码与技术 | 280→220 | DeepSeek V4 Pro | ¥0.03222 | ¥0.1024（76.1%） |
+| T3 | 汇总校验报告 | 创意与文案 | 274→220 | 豆包 Seed 2.0 Pro | ¥0.022915 | ¥0.0772（77.1%） |
 
-合计：输入 2036 / 输出 2350 tokens · 单轮 ¥0.10103 · 月 ¥10.1
+逐项建议：
+
+T1 解析合同付款条款
+  类型：结构化抽取 · 推荐：Kimi K3.1 Pro · 单次 ¥0.045894
+  省钱：比最贵方案省 ¥0.0912（66.5%）
+  建议提示词：
+    从合同文本提取付款节点、金额、比例、触发条件，输出 JSON 数组；缺失填 null。
+  预计：1482 → 980 tokens（省 33.9%），单次再省 ¥0.0124
+
+合计：输入 2,036 / 输出 2,350 tokens · 单轮 ¥0.10103 · 月 ¥10.1
+优化后：单轮 ¥0.08243 · 月省 ¥1.86
 本次扣 0.2 积分，余额 997.4
 ```
 
@@ -210,17 +223,19 @@ node scripts/zemodel.mjs route --prompt "把这份 30 页合同的付款条款�
   "overview": {
     "task_count": 3,
     "monthly_calls": 100,
-    "tokens": { "input": 2036, "output": 2350, "total": 4386 },
-    "cost": { "per_call": 0.10103, "per_month": 10.1, "saving_vs_priciest_pct": 89.7 }
+    "tokens": { "input": 2036, "prompt": 2036, "output": 2350, "total": 4386 },
+    "cost": { "per_call": 0.10103, "per_month": 10.1, "priciest_per_call": 0.37183, "saving_vs_priciest": 0.2708, "saving_vs_priciest_pct": 72.8 },
+    "optimization": { "prompt_tokens_before": 2036, "prompt_tokens_after": 1420, "saved_tokens": 616, "saved_pct": 30.3, "saving_per_call": 0.0186, "saving_per_month": 1.86 }
   },
   "tasks": [
     {
       "id": "T1",
       "title": "解析合同付款条款",
       "task": { "type": "extract", "label": "结构化抽取" },
-      "tokens": { "input": 1482, "output": 350, "total": 1832 },
+      "tokens": { "prompt": 1482, "input": 1482, "output": 350, "total": 1832 },
       "recommendation": { "model": "Kimi K3.1 Pro", "vendor": "月之暗面", "per_call": 0.045894 },
-      "cost": { "per_call": 0.045894, "per_month": 4.59 },
+      "cost": { "per_call": 0.045894, "per_month": 4.59, "priciest_per_call": 0.137094, "saving_vs_priciest": 0.0912, "saving_vs_priciest_pct": 66.5 },
+      "optimization": { "tokens": { "before": 1482, "after": 980, "saved": 502, "saved_pct": 33.9 }, "cost": { "saving_per_call": 0.0124, "saving_per_month": 1.24 } },
       "reason": "识别为「结构化抽取」任务……",
       "alternatives": [{ "model": "DeepSeek V4 Pro", "per_call": 0.022788 }]
     }
@@ -260,7 +275,7 @@ node scripts/zemodel.mjs config --key zm_xxx [--base-url https://www.zemodel.cn]
 | 项目内生效 | `<project>/.claude/skills/zemodel/` |
 | 任意 Agent | 设置 `ZEMODEL_SKILL_DIR` 指向它读取的 Skill 目录 |
 
-Skill 通过 `SKILL.md` 的 `description` 自动触发。也可以直接对 Agent 说：“先用择模查一下这个提示词该用哪个模型。”
+Skill 通过 `SKILL.md` 的 `description` 自动触发。也可以直接对 Agent 说：“先用择模查一下这个提示词该用哪个模型、能省多少钱、怎么改更省 token。”
 
 ---
 

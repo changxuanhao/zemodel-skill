@@ -1,11 +1,11 @@
 # ZeModel Skill
 
-> Pick the right model before your Agent starts writing.
+> AI model selection, token-cost estimation and prompt optimization for agents: pick the right model, see the savings, and shorten the prompt before writing.
 
 [![test](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml/badge.svg)](https://github.com/changxuanhao/zemodel-skill/actions/workflows/test.yml)
 [![license](https://img.shields.io/github/license/changxuanhao/zemodel-skill)](LICENSE)
 
-An installable Skill for Doubao, Antigravity, Claude Code, Cursor, Codex and any other agent. When a substantive task appears, it first breaks the request into 1–8 executable tasks, submits the list to [ZeModel](https://www.zemodel.cn), and returns per-task tokens, recommended model, price, and total cost.
+An installable Skill for Doubao, Antigravity, Claude Code, Cursor, Codex and any other agent. When a substantive task appears, it first breaks the request into 1–8 executable tasks, classifies each task, writes a tighter prompt, submits the list to [ZeModel](https://www.zemodel.cn), and returns per-task tokens, recommended model, price, savings versus the priciest option, and the extra savings from prompt optimization.
 
 **It only returns the estimate and stops.** The original task is not executed in the same turn.
 

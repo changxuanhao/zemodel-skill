@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- 输出改为“先给省钱结论，再给任务明细”：单轮/月度成本、比最贵方案省多少钱、提示词优化后再省多少
+- 新增逐项提示词优化：每个任务输出 `optimized_prompt`，并估算优化前后的 token 与费用
+- 新增任务类型判断指引：按最终产出物选择 `code` / `extract` / `writing` / `reasoning` 等类型，不只依赖关键词
+- `/v1/route/tasks` 新增 `cost.saving_vs_priciest`、`overview.optimization`、`tasks[].optimization` 字段
+- 优化 `SKILL.md` description 与 README，补充 AI 模型选型、Token 成本、提示词优化相关搜索词
+
 ## 1.2.0
 
 - 默认平台地址改为 `https://www.zemodel.cn`

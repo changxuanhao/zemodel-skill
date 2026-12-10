@@ -262,6 +262,7 @@ async function route(opts) {
         `提示词拆解：${b.map(line).join(' / ')}`,
         `推荐原因：${d.reason}`,
         alts ? `备选：${alts}` : '',
+        d.cost?.saving_vs_priciest_pct != null ? `省钱对比：比最贵方案省 ${d.cost.saving_vs_priciest_pct}%` : '',
         `单次成本：¥${d.cost.per_call} · 本次扣 ${d.usage?.points_cost ?? 0} 积分，余额 ${d.usage?.points_balance ?? '—'}`
       ].filter(Boolean).join('\n') + '\n'
     );
@@ -300,6 +301,18 @@ function money(n) {
 
 function cell(s) {
   return String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+}
+
+function num(n) {
+  return Math.round(Number(n) || 0).toLocaleString('en-US');
+}
+
+function pct(n) {
+  return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1) + '%';
+}
+
+function indent(s) {
+  return String(s || '').split('\n').map((line) => '  ' + line).join('\n');
 }
 
 async function tasksCmd(opts) {
@@ -367,16 +380,55 @@ async function tasksCmd(opts) {
     }
 
     const d = r.json.data;
+    const ov = d.overview || {};
     const lines = [
-      `任务拆解：共 ${d.overview.task_count} 项 · 单轮 ${money(d.overview.cost.per_call)} · 月 ${d.overview.monthly_calls} 次 ${money(d.overview.cost.per_month)}`,
-      '',
-      '| # | 任务 | 类型 | 输入 | 输出 | 推荐模型 | 单次 |',
-      '| --- | --- | --- | ---: | ---: | --- | ---: |'
+      `择模选型：共 ${ov.task_count} 项 · 单轮 ${money(ov.cost?.per_call)} · 月 ${num(ov.monthly_calls)} 次 ${money(ov.cost?.per_month)}`
     ];
-    for (const x of d.tasks) {
-      lines.push(`| ${cell(x.id)} | ${cell(x.title)} | ${cell(x.task.label)} | ${x.tokens.input} | ${x.tokens.output} | ${cell(x.recommendation.model)} | ${money(x.cost.per_call)} |`);
+    if (ov.cost?.saving_vs_priciest != null) {
+      lines.push(`省钱结论：比最贵方案省 ${money(ov.cost.saving_vs_priciest)}（${pct(ov.cost.saving_vs_priciest_pct)}）`);
+    } else if (ov.cost?.saving_vs_priciest_pct != null) {
+      lines.push(`省钱结论：比最贵方案省 ${pct(ov.cost.saving_vs_priciest_pct)}`);
     }
-    lines.push('', `合计：输入 ${d.overview.tokens.input} / 输出 ${d.overview.tokens.output} tokens · 单轮 ${money(d.overview.cost.per_call)} · 月 ${money(d.overview.cost.per_month)}`);
+    if (ov.optimization) {
+      const o = ov.optimization;
+      lines.push(`提示词优化：输入 ${num(o.prompt_tokens_before)} → ${num(o.prompt_tokens_after)} tokens（省 ${pct(o.saved_pct)}），单轮再省 ${money(o.saving_per_call)}，月省 ${money(o.saving_per_month)}`);
+    }
+    lines.push(
+      '',
+      '| # | 任务 | 类型 | 提示词 | 输出 | 推荐模型 | 单次 | 比最贵省 |',
+      '| --- | --- | --- | ---: | ---: | --- | ---: | ---: |'
+    );
+    for (const x of d.tasks) {
+      const save = x.cost?.saving_vs_priciest != null
+        ? `${money(x.cost.saving_vs_priciest)}（${pct(x.cost.saving_vs_priciest_pct)}）`
+        : '—';
+      const promptCell = x.optimization?.tokens
+        ? `${x.tokens.prompt}→${x.optimization.tokens.after}`
+        : (x.tokens.prompt ?? x.tokens.input);
+      lines.push(`| ${cell(x.id)} | ${cell(x.title)} | ${cell(x.task?.label || x.task?.type || '—')} | ${promptCell} | ${x.tokens.output} | ${cell(x.recommendation.model)} | ${money(x.cost.per_call)} | ${save} |`);
+    }
+    lines.push('', '逐项建议：');
+    for (const x of d.tasks) {
+      lines.push('');
+      lines.push(`${x.id} ${x.title}`);
+      lines.push(`  类型：${x.task?.label || x.task?.type || '—'} · 推荐：${x.recommendation.model} · 单次 ${money(x.cost.per_call)}`);
+      if (x.cost?.saving_vs_priciest != null) {
+        lines.push(`  省钱：比最贵方案省 ${money(x.cost.saving_vs_priciest)}（${pct(x.cost.saving_vs_priciest_pct)}）`);
+      }
+      if (x.reason) lines.push(`  理由：${x.reason}`);
+      if (x.optimization?.prompt) {
+        const o = x.optimization;
+        lines.push('  建议提示词：');
+        lines.push(indent(o.prompt));
+        lines.push(`  预计：${num(o.tokens.before)} → ${num(o.tokens.after)} tokens（省 ${pct(o.tokens.saved_pct)}），单次再省 ${money(o.cost.saving_per_call)}`);
+      } else {
+        lines.push('  建议提示词：未提供；可在 tasks.json 的 optimized_prompt 中补一条更精简的版本。');
+      }
+    }
+    lines.push('', `合计：输入 ${num(ov.tokens?.input)} / 输出 ${num(ov.tokens?.output)} tokens · 单轮 ${money(ov.cost?.per_call)} · 月 ${money(ov.cost?.per_month)}`);
+    if (ov.optimization) {
+      lines.push(`优化后：单轮 ${money(ov.optimization.cost_after)} · 月省 ${money(ov.optimization.saving_per_month)}`);
+    }
     lines.push(`本次扣 ${d.usage?.points_cost ?? 0} 积分，余额 ${d.usage?.points_balance ?? '—'}`);
     process.stdout.write(lines.join('\n') + '\n');
   } catch (e) {
